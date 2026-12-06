@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Tessera</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0b0d'/%3E%3Crect x='6' y='6' width='9' height='9' rx='2' fill='none' stroke='%23e9e7e2' stroke-width='1.6'/%3E%3Crect x='17' y='6' width='9' height='9' rx='2' fill='%2386d6bf'/%3E%3Crect x='6' y='17' width='9' height='9' rx='2' fill='none' stroke='%23e9e7e2' stroke-width='1.6'/%3E%3Crect x='17' y='17' width='9' height='9' rx='2' fill='none' stroke='%23e9e7e2' stroke-width='1.6'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0a0b0d; --surf:#0f1013; --surf2:#15171b; --surf3:#1b1d22;
+  --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.13);
+  --tx:#e9e7e2; --mu:#8b8d94; --dim:#5a5c63;
+  --ac:#86d6bf; --ac-d:rgba(134,214,191,.14); --warn:#e0a85c; --bad:#e07a6a;
+  --sans:"Söhne","Helvetica Neue","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"JetBrains Mono","SF Mono","Cascadia Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--bg);color:var(--tx);font:13px/1.45 var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+:focus-visible{outline:1.5px solid var(--ac);outline-offset:2px}
+.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+#app{display:grid;grid-template-columns:60px 1fr 304px;height:100%;transition:grid-template-columns .28s cubic-bezier(.3,.7,.2,1)}
+#app.nopanel{grid-template-columns:60px 1fr 0px}
+
+/* rail */
+.rail{display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:4px;border-right:1px solid var(--line);background:var(--surf);z-index:3}
+.logo{width:28px;height:28px;margin:2px 0 18px;color:var(--tx)}
+.rb{position:relative;width:40px;height:40px;display:grid;place-items:center;color:var(--mu);border-radius:10px;transition:color .15s,background .15s}
+.rb:hover{color:var(--tx);background:var(--surf2)}
+.rb[aria-pressed=true]{color:var(--tx)}
+.rb[aria-pressed=true]::before{content:"";position:absolute;left:-10px;top:11px;bottom:11px;width:2px;border-radius:2px;background:var(--ac)}
+.rb[data-tip]::after{content:attr(data-tip);position:absolute;left:52px;top:50%;transform:translateY(-50%) translateX(-4px);white-space:nowrap;padding:5px 9px;border-radius:7px;background:var(--surf3);border:1px solid var(--line2);color:var(--tx);font-size:11.5px;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:20}
+.rb:hover::after{opacity:1;transform:translateY(-50%)}
+.spacer{flex:1}
+.rb .lock{position:absolute;right:6px;top:6px;width:6px;height:6px;border-radius:50%;background:var(--warn);display:none}
+.rb.locked .lock{display:block}
+
+/* stage */
+.stage{position:relative;min-width:0;background:var(--bg);overflow:hidden;display:grid;place-items:center}
+.stage::before{content:"";position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:48px 48px;opacity:.45;-webkit-mask:radial-gradient(ellipse 70% 60% at 50% 50%,#000 10%,transparent 75%);mask:radial-gradient(ellipse 70% 60% at 50% 50%,#000 10%,transparent 75%)}
+#cv,#cap{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:none}
+.stage.has-video #cv.on,.stage.has-video #cap.on{display:block}
+.stage.fill #cv,.stage.fill #cap{object-fit:cover}
+
+.top{position:absolute;left:0;right:0;top:0;height:48px;display:flex;align-items:center;gap:14px;padding:0 18px;z-index:2;background:linear-gradient(#0a0b0dcc,transparent);transition:opacity .3s}
+.state{display:flex;align-items:center;gap:9px;font-size:12px;letter-spacing:.01em}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--dim);transition:background .2s,box-shadow .2s}
+.state[data-s=live] .dot{background:var(--ac);box-shadow:0 0 0 3px var(--ac-d)}
+.state[data-s=wait] .dot{background:var(--warn)}
+.state[data-s=err] .dot{background:var(--bad)}
+.chip{font:11px var(--mono);color:var(--mu);letter-spacing:.02em}
+.top .grow{flex:1}
+.hint{display:none;align-items:center;gap:8px;padding:5px 11px;border:1px solid var(--line2);border-radius:99px;background:var(--surf2);font-size:11.5px;color:var(--tx)}
+.hint.on{display:flex}
+.hint i{width:6px;height:6px;border-radius:50%;background:var(--warn)}
+
+.hud{position:absolute;right:18px;bottom:16px;z-index:2;display:none;padding:10px 13px;border:1px solid var(--line2);border-radius:10px;background:#0a0b0dd9;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font:11px/1.7 var(--mono);color:var(--mu);min-width:178px}
+.hud.on{display:block}
+.hud div{display:flex;justify-content:space-between;gap:20px}
+.hud b{font-weight:500;color:var(--tx)}
+
+/* empty state */
+.empty{position:relative;z-index:1;width:min(480px,calc(100% - 48px));transition:opacity .35s}
+.stage.has-video .empty{opacity:0;pointer-events:none;visibility:hidden}
+.empty .mark{width:34px;height:34px;margin-bottom:26px;color:var(--tx)}
+.empty h1{font-size:28px;font-weight:300;letter-spacing:-.022em;line-height:1.15;margin-bottom:10px}
+.empty p.lede{color:var(--mu);max-width:40ch;margin-bottom:30px}
+.rows{border-top:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}
+.row .k{width:92px;flex:none;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.row .v{flex:1;font:13px var(--mono);color:var(--tx);overflow-wrap:anywhere}
+.row .v.muted{color:var(--mu)}
+.row input{flex:1;min-width:0;background:transparent;border:0;border-bottom:1px solid var(--line2);padding:3px 0;font:13px var(--mono);color:var(--tx);outline:0;transition:border-color .15s}
+.row input:focus{border-color:var(--ac)}
+.row input::placeholder{color:var(--dim)}
+.ib{width:28px;height:28px;display:grid;place-items:center;border-radius:7px;color:var(--mu)}
+.ib:hover{color:var(--tx);background:var(--surf2)}
+.ib .i{width:16px;height:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 16px;border:1px solid var(--line2);border-radius:9px;background:var(--surf2);color:var(--tx);font-size:12.5px;letter-spacing:.01em;transition:border-color .15s,background .15s}
+.btn:hover{border-color:rgba(255,255,255,.24);background:var(--surf3)}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:#06130f;font-weight:500}
+.btn.pri:hover{background:#9be3cd}
+.empty .go{margin-top:22px}
+.note{margin-top:22px;font-size:12px;color:var(--mu);max-width:52ch}
+.note.warn{color:var(--warn)}
+
+/* panel */
+.panel{background:var(--surf);border-left:1px solid var(--line);overflow:hidden auto;min-width:0}
+.panel-in{width:304px;padding:20px 22px 28px}
+.sec{padding:18px 0;border-bottom:1px solid var(--line)}
+.sec:first-child{padding-top:0}
+.sec:last-child{border-bottom:0}
+.sec h2{font-size:10.5px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-bottom:14px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--bg);gap:3px}
+.seg button{display:flex;align-items:center;justify-content:center;gap:8px;height:32px;border-radius:7px;color:var(--mu);font-size:12px;transition:background .15s,color .15s}
+.seg button .i{width:16px;height:16px}
+.seg button:hover{color:var(--tx)}
+.seg button[aria-pressed=true]{background:var(--surf3);color:var(--tx);box-shadow:inset 0 0 0 1px var(--line2)}
+.field{display:block;margin-top:14px}
+.field>span{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mu);margin-bottom:7px}
+.field>span em{font:11px var(--mono);font-style:normal;color:var(--tx)}
+select{width:100%;height:34px;padding:0 30px 0 11px;border:1px solid var(--line2);border-radius:9px;background:var(--surf2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%238b8d94' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center;-webkit-appearance:none;appearance:none;font-size:12px;text-overflow:ellipsis}
+select option{background:#15171b}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:16px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;border-radius:2px;background:linear-gradient(90deg,var(--ac) var(--p,50%),var(--line2) var(--p,50%))}
+input[type=range]::-moz-range-track{height:2px;border-radius:2px;background:var(--line2)}
+input[type=range]::-moz-range-progress{height:2px;background:var(--ac)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-5px;border-radius:50%;background:var(--tx);border:0;box-shadow:0 0 0 4px var(--bg)}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--tx);border:0}
+.scale{display:flex;justify-content:space-between;margin-top:5px;font-size:10.5px;color:var(--dim)}
+.hdmi{display:none}
+.hdmi.on{display:block}
+.btns{display:flex;gap:8px;margin-top:14px}
+.btns .btn{flex:1;padding:0 8px}
+.kv{display:flex;justify-content:space-between;font-size:12px;padding:5px 0;color:var(--mu)}
+.kv b{font:500 11.5px var(--mono);color:var(--tx)}
+
+body.idle .top,body.idle .rail{opacity:0;transition:opacity .4s}
+body.idle{cursor:none}
+@media (max-width:760px){
+  #app{grid-template-columns:52px 1fr 0}
+  #app.nopanel{grid-template-columns:52px 1fr 0}
+  .panel{position:fixed;right:0;top:0;bottom:0;width:304px;transform:translateX(100%);transition:transform .28s;z-index:10}
+  #app:not(.nopanel) .panel{transform:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 32 32"><rect x="4.75" y="4.75" width="10" height="10" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="17.25" y="4.75" width="10" height="10" rx="2.4" fill="#86d6bf"/><rect x="4.75" y="17.25" width="10" height="10" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="17.25" y="17.25" width="10" height="10" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M15 4.5v15"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 24 24"><path d="M4 9.75h3.25L12 5.75v12.5l-4.75-4H4z"/><path d="M15.25 9.25a3.8 3.8 0 0 1 0 5.5"/><path d="M17.9 6.75a7.4 7.4 0 0 1 0 10.5"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.75h3.25L12 5.75v12.5l-4.75-4H4z"/><path d="M16 9.5l4.5 5M20.5 9.5L16 14.5"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M8 4H5.5A1.5 1.5 0 0 0 4 5.5V8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M16 20h2.5a1.5 1.5 0 0 0 1.5-1.5V16"/><rect x="8.25" y="9" width="7.5" height="6" rx="1"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5l-6 6M10 19.5H4.5V14M4.5 19.5l6-6"/></symbol>
+  <symbol id="i-stats" viewBox="0 0 24 24"><path d="M5 19v-7M10 19V5M15 19v-9M20 19V8"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3.75 9.9a11.6 11.6 0 0 1 16.5 0M6.9 13.1a7.2 7.2 0 0 1 10.2 0M10 16.2a2.8 2.8 0 0 1 4 0"/><circle cx="12" cy="19.3" r=".9" fill="currentColor"/></symbol>
+  <symbol id="i-hdmi" viewBox="0 0 24 24"><path d="M3.75 7.75h16.5v5.5l-3 3.5H6.75l-3-3.5z"/><path d="M8.5 11v2M12 11v2M15.5 11v2"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.75" y="8.75" width="11" height="11" rx="2.25"/><path d="M5.5 15.25v-8A2.25 2.25 0 0 1 7.75 5h8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+</svg>
+
+<div id="app">
+  <nav class="rail" aria-label="Controls">
+    <svg class="logo i" style="stroke:none;fill:none" aria-label="Tessera"><use href="#i-logo"/></svg>
+    <button class="rb" id="bAudio" data-tip="Sound  M" aria-label="Toggle sound" aria-pressed="false"><svg class="i"><use id="uAudio" href="#i-audio"/></svg><span class="lock"></span></button>
+    <button class="rb" id="bFit" data-tip="Fit / Fill" aria-label="Toggle fit or fill" aria-pressed="false"><svg class="i"><use href="#i-fit"/></svg></button>
+    <button class="rb" id="bStats" data-tip="Statistics  I" aria-label="Toggle statistics" aria-pressed="false"><svg class="i"><use href="#i-stats"/></svg></button>
+    <button class="rb" id="bFull" data-tip="Fullscreen  F" aria-label="Fullscreen"><svg class="i"><use href="#i-full"/></svg></button>
+    <div class="spacer"></div>
+    <button class="rb" id="bPanel" data-tip="Settings" aria-label="Toggle settings panel" aria-pressed="true"><svg class="i"><use href="#i-panel"/></svg></button>
+  </nav>
+
+  <main class="stage" id="stage">
+    <div class="top">
+      <div class="state" id="state" data-s="idle"><span class="dot"></span><span id="stateTx">Connecting</span></div>
+      <span class="chip" id="res"></span>
+      <div class="grow"></div>
+      <div class="hint" id="hint"><i></i>Click anywhere to enable sound</div>
+    </div>
+
+    <canvas id="cv"></canvas>
+    <video id="cap" autoplay playsinline></video>
+
+    <div class="hud" id="hud">
+      <div><span>Frame rate</span><b id="sFps">0</b></div>
+      <div><span>Bitrate</span><b id="sBr">0 Mb/s</b></div>
+      <div><span>Audio buffer</span><b id="sAb">0 ms</b></div>
+      <div><span>Shed frames</span><b id="sDr">0</b></div>
+    </div>
+
+    <section class="empty" id="empty">
+      <svg class="mark" style="stroke:none;fill:none"><use href="#i-logo"/></svg>
+      <h1 id="eTitle">Waiting for a source</h1>
+      <p class="lede" id="eLede">Start Tessera on the tablet and point it at this relay. The picture and sound appear here the moment it connects.</p>
+      <div class="rows" id="eRows"></div>
+      <p class="note" id="eNote"></p>
+    </section>
+  </main>
+
+  <aside class="panel" aria-label="Settings"><div class="panel-in">
+    <div class="sec">
+      <h2>Source</h2>
+      <div class="seg" id="segSrc">
+        <button data-m="wifi" aria-pressed="true"><svg class="i"><use href="#i-wifi"/></svg>Wi-Fi</button>
+        <button data-m="hdmi" aria-pressed="false"><svg class="i"><use href="#i-hdmi"/></svg>HDMI capture</button>
+      </div>
+      <div class="hdmi" id="hdmiBox">
+        <label class="field"><span>Video input</span><select id="selV"></select></label>
+        <label class="field"><span>Audio input</span><select id="selA"></select></label>
+        <div class="btns"><button class="btn" id="bScan">Scan devices</button><button class="btn pri" id="bCap">Start</button></div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>Audio</h2>
+      <label class="field" style="margin-top:0"><span>Volume<em id="vVol">100%</em></span><input type="range" id="rVol" min="0" max="100" value="100"></label>
+      <label class="field"><span>Sync buffer<em id="vBuf">40 ms</em></span><input type="range" id="rBuf" min="20" max="200" step="10" value="40"></label>
+      <div class="scale"><span>Lowest delay</span><span>Most stable</span></div>
+      <label class="field" id="sinkBox"><span>Output device</span><select id="selO"></select></label>
+    </div>
+
+    <div class="sec">
+      <h2>Connection</h2>
+      <div class="kv"><span>Relay</span><b id="kvRelay">-</b></div>
+      <div class="kv"><span>Tablet</span><b id="kvTab">offline</b></div>
+      <div class="kv"><span>Viewers</span><b id="kvView">0</b></div>
+      <div class="btns"><button class="btn" id="bServer">Change relay</button></div>
+    </div>
+  </div></aside>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const stage = $('#stage'), cv = $('#cv'), cap = $('#cap'), g = cv.getContext('2d', { desynchronized: true });
+const LS = { get: k => { try { return localStorage.getItem(k) } catch (_) { return null } },
+             set: (k, v) => { try { localStorage.setItem(k, v) } catch (_) {} } };
+
+/* ---------- state ---------- */
+let mode = 'wifi', ws = null, attempts = 0, everOpen = false, tabletUp = false;
+let dec = null, cfg = null, gotKey = false, pending = null;
+let frames = 0, bytes = 0, dropped = 0, lastFrameAt = 0, abuf = 0;
+let actx = null, node = null, gain = null, audioInit = null;
+let vol = 1, muted = false, targetMs = 40, sinkId = '', capStream = null;
+let info = null, key = new URLSearchParams(location.search).get('key') || LS.get('tessera.key') || '';
+let server = new URLSearchParams(location.search).get('server') || LS.get('tessera.server') || '';
+let manualServer = !!server;
+
+/* ---------- helpers ---------- */
+const isLocalHost = h => /^(localhost|127\.|\[?::1\]?$)/.test(h);
+function wsBase() {
+  if (!server) return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host;
+  let s = server.trim().replace(/^http/i, 'ws').replace(/\/+$/, '');
+  if (!/^wss?:\/\//i.test(s)) {
+    const host = s.split(':')[0];
+    s = ((location.protocol === 'https:' && !isLocalHost(host)) ? 'wss://' : 'ws://') + s;
+  }
+  return s;
+}
+const mixedBlocked = () => location.protocol === 'https:' && /^ws:\/\//i.test(wsBase()) && !isLocalHost(new URL(wsBase().replace(/^ws/, 'http')).hostname);
+const fmtMs = n => Math.round(n) + ' ms';
+const pct = el => el.style.setProperty('--p', ((el.value - el.min) / (el.max - el.min) * 100) + '%');
+
+function setState(s, tx) { const el = $('#state'); el.dataset.s = s; $('#stateTx').textContent = tx; }
+function setHint(on) { $('#hint').classList.toggle('on', on); $('#bAudio').classList.toggle('locked', on); }
+
+/* ---------- empty state ---------- */
+function copyBtn(text) {
+  const b = document.createElement('button'); b.className = 'ib'; b.setAttribute('aria-label', 'Copy');
+  b.innerHTML = '<svg class="i"><use href="#i-copy"/></svg>';
+  b.onclick = async () => { try { await navigator.clipboard.writeText(text); b.innerHTML = '<svg class="i"><use href="#i-check"/></svg>'; setTimeout(() => b.innerHTML = '<svg class="i"><use href="#i-copy"/></svg>', 1200); } catch (_) {} };
+  return b;
+}
+function row(k, v, copy, cls) {
+  const r = document.createElement('div'); r.className = 'row';
+  const kk = document.createElement('div'); kk.className = 'k'; kk.textContent = k;
+  const vv = document.createElement('div'); vv.className = 'v' + (cls ? ' ' + cls : ''); vv.textContent = v;
+  r.append(kk, vv); if (copy) r.append(copyBtn(copy)); return r;
+}
+function renderEmpty() {
+  const rows = $('#eRows'), note = $('#eNote'); rows.textContent = ''; note.textContent = ''; note.className = 'note';
+  $('#eTitle').textContent = tabletUp ? 'Tablet connected' : 'Waiting for a source';
+  $('#eLede').textContent = tabletUp ? 'Negotiating the stream. The picture should appear within a second.' :
+    'Start Tessera on the tablet and point it at this relay. The picture and sound appear here the moment it connects.';
+  if (info && !manualServer) {
+    const a = (info.addrs && info.addrs[0]) ? info.addrs[0] + ':' + info.port : '<this-pc-ip>:' + info.port;
+    rows.append(row('Address', a, a), row('Key', key, key));
+  } else if (!key || !server && !info) {
+    form();
+  } else {
+    rows.append(row('Relay', wsBase().replace(/^wss?:\/\//, ''), null, 'muted'), row('Key', key, null, 'muted'));
+  }
+  if (mixedBlocked()) {
+    note.classList.add('warn');
+    note.textContent = 'This page is served over https, so the browser blocks a plain ws:// relay on your network. Open the viewer at http://localhost:8080 on the PC running the relay, or reach the relay through a wss:// address.';
+  } else if (attempts >= 3 && !everOpen) {
+    note.classList.add('warn');
+    note.textContent = 'Cannot reach the relay. Check that it is running and that the address and key are right.';
+  } else if (!('VideoDecoder' in window)) {
+    note.classList.add('warn');
+    note.textContent = 'This browser has no WebCodecs support. Use current Chrome or Edge, opened on localhost or over https.';
+  }
+}
+function form() {
+  const rows = $('#eRows');
+  const mk = (k, id, val, ph) => { const r = document.createElement('div'); r.className = 'row';
+    const kk = document.createElement('div'); kk.className = 'k'; kk.textContent = k;
+    const i = document.createElement('input'); i.id = id; i.value = val || ''; i.placeholder = ph; i.autocomplete = 'off'; i.spellcheck = false;
+    r.append(kk, i); return r; };
+  rows.append(mk('Relay', 'fSrv', server, 'host:port  or  wss://host'), mk('Key', 'fKey', key, 'access key'));
+  const go = document.createElement('button'); go.className = 'btn pri go'; go.textContent = 'Connect';
+  go.onclick = () => { server = $('#fSrv').value.trim(); key = $('#fKey').value.trim(); manualServer = !!server;
+    LS.set('tessera.server', server); LS.set('tessera.key', key); attempts = 0; connect(true); };
+  rows.after(go); $('#eRows').dataset.hasForm = '1';
+  rows.onkeydown = e => { if (e.key === 'Enter') go.click(); };
+  const old = document.querySelectorAll('.go'); old.forEach((b, n) => { if (n < old.length - 1) b.remove(); });
+}
+function clearForm() { document.querySelectorAll('.go').forEach(b => b.remove()); }
+
+/* ---------- video ---------- */
+function spsCodec(u) {
+  for (let i = 0; i + 5 < u.length; i++) {
+    if (u[i] === 0 && u[i + 1] === 0 && (u[i + 2] === 1 || (u[i + 2] === 0 && u[i + 3] === 1))) {
+      const j = i + (u[i + 2] === 1 ? 3 : 4);
+      if ((u[j] & 31) === 7) { const h = n => n.toString(16).padStart(2, '0'); return 'avc1.' + h(u[j + 1]) + h(u[j + 2]) + h(u[j + 3]); }
+    }
+  }
+  return 'avc1.42E02A';
+}
+function reqKey() { if (ws && ws.readyState === 1) ws.send('keyframe'); }
+function setupDecoder(codec) {
+  if (!('VideoDecoder' in window)) return;
+  if (dec && dec.state !== 'closed') { try { dec.close() } catch (_) {} }
+  dec = new VideoDecoder({
+    output: f => { if (pending) pending.close(); pending = f; },
+    error: e => { console.warn('decoder', e); gotKey = false; setTimeout(() => { if (cfg) setupDecoder(spsCodec(cfg)); reqKey(); }, 50); }
+  });
+  dec.configure({ codec, optimizeForLatency: true, hardwareAcceleration: 'prefer-hardware', avc: { format: 'annexb' } });
+  gotKey = false;
+}
+function onVideo(type, ts, p) {
+  if (type === 1) { cfg = p.slice(); setupDecoder(spsCodec(cfg)); return; }
+  if (!dec || dec.state !== 'configured' || !cfg) return;
+  if (type === 2) {
+    const d = new Uint8Array(cfg.length + p.length); d.set(cfg); d.set(p, cfg.length);
+    dec.decode(new EncodedVideoChunk({ type: 'key', timestamp: ts, data: d })); gotKey = true; return;
+  }
+  if (!gotKey) return;
+  if (dec.decodeQueueSize > 6) { gotKey = false; dropped++; reqKey(); return; }
+  dec.decode(new EncodedVideoChunk({ type: 'delta', timestamp: ts, data: p }));
+}
+function loop() {
+  if (pending && mode === 'wifi') {
+    const f = pending; pending = null;
+    if (cv.width !== f.displayWidth || cv.height !== f.displayHeight) { cv.width = f.displayWidth; cv.height = f.displayHeight; $('#res').textContent = f.displayWidth + ' x ' + f.displayHeight; }
+    g.drawImage(f, 0, 0); f.close(); frames++; lastFrameAt = performance.now();
+    if (!stage.classList.contains('has-video')) { stage.classList.add('has-video'); cv.classList.add('on'); }
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ---------- audio ---------- */
+const WORKLET = `
+class P extends AudioWorkletProcessor{
+  constructor(){super();this.N=96000;this.L=new Float32Array(this.N);this.R=new Float32Array(this.N);this.w=0;this.r=0;this.target=1920;this.play=false;this.t=0;
+    this.port.onmessage=e=>{const d=e.data;if(d.target!==undefined){this.target=d.target;return}
+      const a=d.pcm,n=a.length>>1;for(let i=0;i<n;i++){this.L[this.w]=a[2*i];this.R[this.w]=a[2*i+1];this.w=(this.w+1)%this.N}}}
+  avail(){return(this.w-this.r+this.N)%this.N}
+  process(_i,out){const o=out[0],l=o[0],r=o[1]||o[0];let av=this.avail();
+    if(av>this.target*3+960){this.r=(this.w-this.target+this.N)%this.N;av=this.target}
+    if(!this.play&&av>=this.target)this.play=true;
+    if(this.play&&av<l.length)this.play=false;
+    if(this.play){for(let i=0;i<l.length;i++){l[i]=this.L[this.r];r[i]=this.R[this.r];this.r=(this.r+1)%this.N}}
+    this.t+=l.length;if(this.t>=12000){this.t=0;this.port.postMessage({buf:this.avail()/48})}
+    return true}}
+registerProcessor('tessera-pcm',P);`;
+function ensureAudio() {
+  if (audioInit) return audioInit;
+  audioInit = (async () => {
+    actx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+    await actx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
+    node = new AudioWorkletNode(actx, 'tessera-pcm', { numberOfInputs: 0, outputChannelCount: [2] });
+    gain = actx.createGain(); node.connect(gain); gain.connect(actx.destination);
+    node.port.onmessage = e => { abuf = e.data.buf; };
+    applyAudio(); applyTarget(); applySink();
+  })().catch(e => { console.warn('audio', e); audioInit = null; });
+  return audioInit;
+}
+async function unlock() { await ensureAudio(); if (actx && actx.state !== 'running') { try { await actx.resume() } catch (_) {} } setHint(!actx || actx.state !== 'running'); }
+function applyAudio() {
+  const v = muted ? 0 : vol;
+  if (gain) gain.gain.value = v;
+  cap.volume = v; cap.muted = false;
+  $('#uAudio').setAttribute('href', muted || vol === 0 ? '#i-mute' : '#i-audio');
+  $('#bAudio').setAttribute('aria-pressed', String(!(muted || vol === 0)));
+}
+function applyTarget() { if (node) node.port.postMessage({ target: Math.round(targetMs * 48) }); }
+async function applySink() {
+  try { if (actx && actx.setSinkId) await actx.setSinkId(sinkId); } catch (e) { console.warn('sink', e); }
+  try { if (cap.setSinkId) await cap.setSinkId(sinkId); } catch (_) {}
+}
+function onAudio(p) {
+  if (!node || mode !== 'wifi' || (actx && actx.state !== 'running')) return;
+  const n = p.length >> 1, dv = new DataView(p.buffer, p.byteOffset, n * 2), f = new Float32Array(n);
+  for (let i = 0; i < n; i++) f[i] = dv.getInt16(i * 2, true) / 32768;
+  node.port.postMessage({ pcm: f }, [f.buffer]);
+}
+async function listOutputs() {
+  const sel = $('#selO'), box = $('#sinkBox');
+  if (!(AudioContext.prototype.setSinkId || HTMLMediaElement.prototype.setSinkId)) { box.style.display = 'none'; return; }
+  try {
+    const d = (await navigator.mediaDevices.enumerateDevices()).filter(x => x.kind === 'audiooutput');
+    sel.textContent = '';
+    d.forEach((x, n) => { const o = document.createElement('option'); o.value = x.deviceId === 'default' ? '' : x.deviceId; o.textContent = x.label || (n ? 'Output ' + (n + 1) : 'System default'); sel.append(o); });
+    sel.value = sinkId;
+  } catch (_) { box.style.display = 'none'; }
+}
+
+/* ---------- relay connection ---------- */
+function connect(force) {
+  if (mode !== 'wifi') return;
+  if (ws) { try { ws.onclose = null; ws.close() } catch (_) {} ws = null; }
+  if (!key) { setState('err', 'Access key needed'); renderEmpty(); return; }
+  if (mixedBlocked()) { setState('err', 'Blocked by browser'); renderEmpty(); return; }
+  const url = wsBase() + '/view?key=' + encodeURIComponent(key);
+  setState('wait', attempts ? 'Reconnecting' : 'Connecting');
+  $('#kvRelay').textContent = wsBase().replace(/^wss?:\/\//, '');
+  try { ws = new WebSocket(url); } catch (e) { attempts++; renderEmpty(); return; }
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => { everOpen = true; attempts = 0; clearForm(); LS.set('tessera.key', key); setState('wait', 'Relay connected'); };
+  ws.onmessage = ev => {
+    if (typeof ev.data === 'string') {
+      try { const m = JSON.parse(ev.data); if (m.t === 'status') {
+        tabletUp = m.ingest; $('#kvTab').textContent = m.ingest ? 'online' : 'offline'; $('#kvView').textContent = m.viewers;
+        if (!m.ingest) { setState('wait', 'Waiting for tablet'); stage.classList.remove('has-video'); cv.classList.remove('on'); }
+        renderEmpty();
+      } } catch (_) {} return;
+    }
+    const b = ev.data; if (b.byteLength < 10) return; bytes += b.byteLength;
+    const dv = new DataView(b), t = dv.getUint8(0), ts = dv.getUint32(1) * 4294967296 + dv.getUint32(5), p = new Uint8Array(b, 9);
+    if (t === 4) onAudio(p); else if (mode === 'wifi') onVideo(t, ts, p);
+  };
+  ws.onclose = () => {
+    ws = null; attempts++; tabletUp = false; setState('wait', 'Reconnecting'); renderEmpty();
+    setTimeout(() => connect(), Math.min(4000, 400 * attempts));
+  };
+  ws.onerror = () => {};
+}
+
+/* ---------- HDMI capture ---------- */
+async function scan() {
+  try {
+    const t = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    t.getTracks().forEach(x => x.stop());
+  } catch (e) { try { const t = await navigator.mediaDevices.getUserMedia({ video: true }); t.getTracks().forEach(x => x.stop()); } catch (_) { setState('err', 'Capture permission denied'); return; } }
+  const d = await navigator.mediaDevices.enumerateDevices();
+  const fill = (sel, kind, none) => { sel.textContent = ''; d.filter(x => x.kind === kind).forEach((x, n) => { const o = document.createElement('option'); o.value = x.deviceId; o.textContent = x.label || kind + ' ' + (n + 1); sel.append(o); });
+    if (none) { const o = document.createElement('option'); o.value = ''; o.textContent = 'None'; sel.append(o); } };
+  fill($('#selV'), 'videoinput'); fill($('#selA'), 'audioinput', true);
+  const hint = [...$('#selV').options].find(o => /capture|hdmi|usb video|cam link|elgato|avermedia|ms2109|uvc/i.test(o.textContent));
+  if (hint) $('#selV').value = hint.value;
+  const ah = [...$('#selA').options].find(o => /capture|hdmi|usb/i.test(o.textContent));
+  if (ah) $('#selA').value = ah.value;
+  listOutputs();
+}
+async function startCap() {
+  stopCap();
+  const vid = $('#selV').value, aud = $('#selA').value;
+  try {
+    capStream = await navigator.mediaDevices.getUserMedia({
+      video: { deviceId: vid ? { exact: vid } : undefined, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } },
+      audio: aud ? { deviceId: { exact: aud }, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2, sampleRate: 48000 } : false
+    });
+  } catch (e) { setState('err', 'Capture failed'); console.warn(e); return; }
+  cap.srcObject = capStream; applyAudio(); applySink();
+  try { await cap.play(); } catch (_) {}
+  stage.classList.add('has-video'); cap.classList.add('on'); cv.classList.remove('on');
+  const s = capStream.getVideoTracks()[0].getSettings();
+  $('#res').textContent = (s.width || 0) + ' x ' + (s.height || 0); setState('live', 'HDMI capture'); $('#bCap').textContent = 'Stop';
+}
+function stopCap() {
+  if (capStream) { capStream.getTracks().forEach(t => t.stop()); capStream = null; }
+  cap.srcObject = null; cap.classList.remove('on'); $('#bCap').textContent = 'Start';
+}
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('#segSrc button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === m)));
+  $('#hdmiBox').classList.toggle('on', m === 'hdmi');
+  if (m === 'hdmi') {
+    if (ws) { try { ws.onclose = null; ws.close() } catch (_) {} ws = null; }
+    stage.classList.remove('has-video'); cv.classList.remove('on'); setState('idle', 'HDMI capture idle'); $('#res').textContent = '';
+    $('#eTitle').textContent = 'No capture running'; $('#eLede').textContent = 'Plug a USB HDMI capture device into this PC, scan for devices in the panel and press Start.';
+    $('#eRows').textContent = ''; $('#eNote').textContent = ''; clearForm();
+  } else { stopCap(); attempts = 0; stage.classList.remove('has-video'); connect(); }
+}
+
+/* ---------- UI wiring ---------- */
+$('#segSrc').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); };
+$('#bScan').onclick = scan;
+$('#bCap').onclick = () => capStream ? (stopCap(), stage.classList.remove('has-video'), setState('idle', 'HDMI capture idle')) : startCap();
+$('#rVol').oninput = e => { vol = e.target.value / 100; $('#vVol').textContent = e.target.value + '%'; pct(e.target); if (vol > 0) muted = false; applyAudio(); };
+$('#rBuf').oninput = e => { targetMs = +e.target.value; $('#vBuf').textContent = fmtMs(targetMs); pct(e.target); applyTarget(); };
+$('#selO').onchange = e => { sinkId = e.target.value; LS.set('tessera.sink', sinkId); applySink(); };
+$('#bAudio').onclick = () => { muted = !muted; applyAudio(); unlock(); };
+$('#bFit').onclick = e => { const f = stage.classList.toggle('fill'); e.currentTarget.setAttribute('aria-pressed', String(f)); };
+$('#bStats').onclick = e => { const on = $('#hud').classList.toggle('on'); e.currentTarget.setAttribute('aria-pressed', String(on)); };
+$('#bFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen && stage.requestFullscreen();
+$('#bPanel').onclick = e => { const c = $('#app').classList.toggle('nopanel'); e.currentTarget.setAttribute('aria-pressed', String(!c)); };
+$('#bServer').onclick = () => { server = ''; manualServer = false; if (ws) { try { ws.onclose = null; ws.close() } catch (_) {} ws = null; } LS.set('tessera.server', ''); stage.classList.remove('has-video'); $('#eRows').textContent = ''; clearForm(); form(); setState('idle', 'Choose a relay'); };
+document.addEventListener('pointerdown', () => { if (!actx || actx.state !== 'running') unlock(); }, { passive: true });
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,select')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'f') $('#bFull').click(); else if (k === 'm') $('#bAudio').click(); else if (k === 'i') $('#bStats').click();
+  unlock();
+});
+let idleT; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); if (document.fullscreenElement) idleT = setTimeout(() => document.body.classList.add('idle'), 2600); };
+document.addEventListener('pointermove', wake); document.addEventListener('fullscreenchange', wake);
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', listOutputs);
+
+/* ---------- stats ---------- */
+setInterval(() => {
+  const now = performance.now();
+  $('#sFps').textContent = frames; $('#sBr').textContent = (bytes * 8 / 1e6).toFixed(1) + ' Mb/s';
+  $('#sAb').textContent = Math.round(abuf) + ' ms'; $('#sDr').textContent = dropped;
+  if (mode === 'wifi' && stage.classList.contains('has-video')) {
+    if (now - lastFrameAt < 1500 || !tabletUp) setState(tabletUp ? 'live' : 'wait', tabletUp ? 'Live' : 'Waiting for tablet');
+    if (now - lastFrameAt >= 1500 && tabletUp) setState('live', 'Live, static image');
+  }
+  frames = 0; bytes = 0;
+}, 1000);
+
+/* ---------- boot ---------- */
+(async function boot() {
+  sinkId = LS.get('tessera.sink') || '';
+  pct($('#rVol')); pct($('#rBuf')); applyAudio(); listOutputs();
+  if (!server) { try { const r = await fetch('/info', { cache: 'no-store' }); if (r.ok) { info = await r.json(); if (!key) key = info.key; } } catch (_) {} }
+  if (!info && !server) { setState('idle', 'Choose a relay'); renderEmpty(); form(); return; }
+  renderEmpty(); connect();
+})().then(() => requestAnimationFrame(loop));
+})();
+</script>
+</body>
+</html>
